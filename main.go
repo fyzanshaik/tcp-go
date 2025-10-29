@@ -11,6 +11,10 @@ import (
 
 func processConnection(conn net.Conn) {
 	defer conn.Close()
+
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+
 	buffer := make([]byte, 1024)
 	//This is a blocking/wait call, it holds until the client sends some data to be read, happens after connecting
 	_, err := conn.Read(buffer)
