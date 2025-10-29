@@ -10,19 +10,23 @@ import (
 )
 
 func processConnection(conn net.Conn) {
+	defer conn.Close()
 	buffer := make([]byte, 1024)
 	//This is a blocking/wait call, it holds until the client sends some data to be read, happens after connecting
 	_, err := conn.Read(buffer)
 	if err != nil {
-		log.Fatal("Error reading from connection")
+		fmt.Println("Error reading:", err)
+		return
 	}
 
 	fmt.Println(string(buffer))
 
 	time.Sleep(1 * time.Second)
-	conn.Write([]byte("HTTP/1.1 200 OK\r\n\r\nSending from the tcp connection\r\n"))
-	conn.Close()
-
+	response := "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nHello"
+	_, err = conn.Write([]byte(response))
+	if err != nil {
+		fmt.Println("Error writing:", err)
+	}
 }
 
 func main() {
@@ -37,7 +41,14 @@ func main() {
 	if err != nil {
 		log.Fatal("Error listening at port :4321")
 	}
+	defer listener.Close()
 	fmt.Println(listener.Addr().String())
+
+	//Creating worker pools to limit the number of go routines being spawned
+
+	maxWorkers := 500
+	workerPool := make(chan struct{}, maxWorkers)
+
 	for {
 		//2. This is a blocking call, it "waits" for a client to connect to our tcp server's port
 
@@ -46,11 +57,18 @@ func main() {
 			log.Fatal("Error listening at port :4321")
 		}
 
+		workerPool <- struct{}{}
+
 		runtime.ReadMemStats(&m2)
 		diff := m2.Alloc - m1.Alloc
-		fmt.Println("Memory used: ", diff, "bytes")
-		fmt.Println("Processing connection")
-		processConnection(connection)
-		fmt.Println("Exited server")
+		fmt.Println("Cumulative memory used: ", diff, "bytes")
+
+		m1 = m2
+
+		go func(conn net.Conn) {
+			fmt.Println("Processing connection")
+			processConnection(conn)
+			<-workerPool
+		}(connection)
 	}
 }
