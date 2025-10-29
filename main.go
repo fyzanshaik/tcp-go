@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"net"
-	_ "net/http/pprof"
 	"runtime"
 	"time"
 )
